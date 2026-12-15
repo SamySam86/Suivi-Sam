@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#f1f4ef">
 <script>
 window.__r=function(e){try{if(document.getElementById('rs'))return;var K='elan.v4',d=document.createElement('div');d.id='rs';
-d.style.cssText='position:fixed;inset:0;z-index:99;background:#0e1613;color:#e8f0eb;padding:24px;font:16px system-ui;overflow:auto';
+d.style.cssText='position:fixed;inset:0;z-index:99;background:#000;color:#e8f0eb;padding:24px;font:16px system-ui;overflow:auto';
 d.innerHTML='<h2 style="margin:0 0 8px">Élan a rencontré un problème</h2><p style="margin-bottom:16px">Tes données ne sont pas effacées. Choisis une option :</p><button>Réessayer</button><button>Télécharger mes données brutes</button><button>Restaurer la dernière copie automatique</button><button>Réinitialiser (efface tout)</button><pre style="white-space:pre-wrap;font-size:12px;opacity:.6"></pre>';
-var b=d.querySelectorAll('button');b.forEach(function(x){x.style.cssText='display:block;width:100%;padding:14px;margin-bottom:10px;font-size:16px;border-radius:12px;border:1px solid #25342d;background:#16211c;color:#e8f0eb'});
+var b=d.querySelectorAll('button');b.forEach(function(x){x.style.cssText='display:block;width:100%;padding:14px;margin-bottom:10px;font-size:16px;border-radius:12px;border:1px solid #20262e;background:#0c0e11;color:#e9eef5'});
 d.querySelector('pre').textContent=String(e&&e.message||e);
 b[0].onclick=function(){location.reload()};
 b[1].onclick=function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([localStorage.getItem(K)||''],{type:'application/json'}));a.download='elan-donnees-brutes.json';a.click()};
@@ -19,13 +19,14 @@ addEventListener('error',function(e){__r(e.error||e.message)});addEventListener(
 </script>
 <script>try{var t=localStorage.getItem('elan.theme');if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme='light'}</script>
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Élan</title>
 <style>
 :root{color-scheme:light;--bg:#f1f4ef;--card:#fff;--in:#e8eee7;--line:#dde4dc;--tx:#1d2b26;--mu:#66766d;--ac:#2f6f5e;--ok:#2f6f5e;--onac:#fff;--sun:#d9962b;--ra:22px}
-:root[data-theme=dark]{color-scheme:dark;--bg:#0e1613;--card:#16211c;--in:#0c1210;--line:#25342d;--tx:#e8f0eb;--mu:#8fa399;--ac:#62c4a2;--ok:#62c4a2;--onac:#07140f;--sun:#e8b04a}
+:root[data-theme=dark]{color-scheme:dark;--bg:#000;--card:#0c0e11;--in:#15191f;--line:#20262e;--tx:#e9eef5;--mu:#8b96a5;--ac:#5bb8f5;--ok:#5bb8f5;--onac:#00131f;--sun:#e8b04a}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100dvh}
 body{max-width:480px;margin:auto;padding:env(safe-area-inset-top) 18px calc(110px + env(safe-area-inset-bottom))}
@@ -401,7 +402,7 @@ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}ca
 function setTheme(t,sv){
   document.documentElement.dataset.theme=t;
   const b=$('#tb');b.textContent=t==='dark'?'☀️':'🌙';b.setAttribute('aria-label',t==='dark'?'Passer au thème clair':'Passer au thème sombre');
-  $('meta[name=theme-color]').content=t==='dark'?'#0e1613':'#f1f4ef';
+  $('meta[name=theme-color]').content=t==='dark'?'#000000':'#f1f4ef';
   if(sv)try{localStorage.setItem('elan.theme',t)}catch(e){}}
 fix();
 $('#dlg').addEventListener('close',()=>{editId=null});
