@@ -338,7 +338,7 @@ function settings(){
   return `<div class="top"><h1>Réglages</h1></div>
   <h2>Alternance</h2><div class="card mu">Actuellement : <b>${WN[wtype(key(new Date()))]}</b>. La semaine change le dimanche à 18 h. Utilise « Inverser » sur l'écran Aujourd'hui pour une semaine exceptionnelle.</div><button class="btn g" data-a="setw" data-v="with">Cette semaine : avec mon fils</button><button class="btn g" data-a="setw" data-v="without">Cette semaine : sans mon fils</button>
   <h2>Habitudes</h2><button class="btn g" data-a="sug">💡 Idées d'habitudes</button>${S.habits.map(h=>`<div class="card h"><div class="ic">${esc(h.icon)}</div><div class="nm"><b>${esc(h.name)}</b><span class="mu">${{check:'Oui/non',count:'Compteur',week:'Hebdo'}[h.type]}${h.time?' · '+h.time:''}${WS[h.w||'both']?' · '+WS[h.w||'both']:''}</span></div><button class="st" data-a="edit" data-id="${h.id}" aria-label="Modifier ${esc(h.name)}">✎</button><button class="st" data-a="del" data-id="${h.id}" aria-label="Supprimer ${esc(h.name)}">✕</button></div>`).join('')}
-  <h2>Rappels</h2><div class="card mu">Notifications : ${np}. Les rappels s'affichent toujours dans l'app. Les notifications système ne partent que si l'app est ouverte.</div><button class="btn g" data-a="notif">Autoriser les notifications</button>
+  <h2>Rappels</h2><div class="card mu">État des notifications : <b>${{granted:'autorisées',denied:'bloquées',default:'non demandées',indisponible:'indisponibles ici'}[np]||np}</b>. Elles ne s'affichent que si Élan est ouvert ou a été ouvert dans l'heure : une application web ne peut pas se réveiller seule. Si tu l'ouvres en retard, le rappel manqué s'affiche alors.${np==='denied'?'<br><br><b>Pour les débloquer :</b> Paramètres Android, Applications, Chrome (ou Élan si installée), Notifications, puis dans Chrome ⋮, Paramètres, Paramètres des sites, Notifications : autorise ce site.':''}</div><button class="btn g" data-a="notif">Autoriser les notifications</button><button class="btn g" data-a="ntest">Envoyer une notification test</button>
   <h2>Sauvegarde</h2><div class="card mu">Dernier export : ${S.lastBackup?new Date(S.lastBackup).toLocaleDateString('fr-FR'):'jamais'}. Tes données sont uniquement sur cet appareil : exporte-les régulièrement.</div>
   <button class="btn" data-a="json">Exporter (JSON)</button><button class="btn g" data-a="csv">Exporter (CSV pour Excel)</button><button class="btn g" data-a="imp">Importer une sauvegarde</button><input id="file" type="file" accept=".json" hidden>
   <button class="btn r" data-a="reset">Tout effacer</button>`}
@@ -388,16 +388,26 @@ document.addEventListener('click',e=>{
   else if(a==='json')expJSON();
   else if(a==='csv')expCSV();
   else if(a==='imp')$('#file').click();
-  else if(a==='notif'){if('Notification' in window)Notification.requestPermission().then(render);else toast('Notifications non disponibles ici')}
+  else if(a==='notif'){if(!('Notification' in window)){toast('Notifications non disponibles ici');return}
+    if(Notification.permission==='denied'){toast('Bloquées : autorise-les dans les réglages du site');render();return}
+    Promise.resolve(Notification.requestPermission()).then(p=>{toast(p==='granted'?'Notifications autorisées':'Autorisation non accordée');if(p==='granted')notify('Élan','Les notifications fonctionnent ✓');render()})}
+  else if(a==='ntest'){notify('Élan','Notification test ✓').then(ok=>toast(ok?'Notification envoyée':"Impossible : vérifie l'autorisation"))}
   else if(a==='reset'){if(confirm('Effacer toutes les données ? Cette action est définitive.')){S=defs();save();render()}}
 });
-const fired={};
-setInterval(()=>{const n=new Date(),hm=pad(n.getHours())+':'+pad(n.getMinutes()),t=key(n);
-  H(t).forEach(h=>{if(h.time===hm&&!done(t,h)&&!fired[t+h.id]){fired[t+h.id]=1;
-    try{if(Notification.permission==='granted')new Notification('Élan',{body:h.icon+' '+h.name})}catch(e){}
-    navigator.vibrate&&navigator.vibrate(200);if(tab==='today'&&sel===t)render()}})},20000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(key(new Date())!==sel&&!S.logs[sel])sel=key(new Date());render()}});
-if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('sw.js').then(()=>caches.open('elan-v1').then(c=>c.add(location.href))).catch(()=>{});
+function notify(title,body){
+  if(!('Notification' in window)||Notification.permission!=='granted')return Promise.resolve(false);
+  const o={body,icon:'icon-192.png',badge:'icon-192.png',tag:'elan',vibrate:[200,100,200]};
+  const fb=()=>{try{new Notification(title,o);return true}catch(e){return false}};
+  if(!navigator.serviceWorker)return Promise.resolve(fb());
+  return Promise.race([navigator.serviceWorker.ready,new Promise((_,j)=>setTimeout(j,2500))]).then(r=>r.showNotification(title,o)).then(()=>true).catch(()=>fb())}
+let fired={};try{fired=JSON.parse(localStorage.getItem('elan.fired')||'{}')}catch(e){}
+function tick(){const n=new Date(),t=key(n),mins=n.getHours()*60+n.getMinutes();let fire=0;
+  H(t).forEach(h=>{if(!h.time||done(t,h)||fired[t+h.id])return;const [a,b]=h.time.split(':'),d=mins-(+a*60+ +b);
+    if(d>=0&&d<=60){fired[t+h.id]=1;fire=1;notify('Élan',h.icon+' '+h.name)}});
+  if(fire){Object.keys(fired).forEach(x=>{if(!x.startsWith(t))delete fired[x]});try{localStorage.setItem('elan.fired',JSON.stringify(fired))}catch(e){}navigator.vibrate&&navigator.vibrate(200);if(tab==='today'&&sel===t)render()}}
+setInterval(tick,20000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();if(key(new Date())!==sel&&!S.logs[sel])sel=key(new Date());render()}});
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('sw.js').then(()=>caches.open('elan-v3').then(c=>c.add(location.href))).catch(()=>{});
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 function setTheme(t,sv){
   document.documentElement.dataset.theme=t;
