@@ -91,6 +91,10 @@ input.th{-webkit-appearance:none;appearance:none;height:14px;min-height:14px;pad
 .pm{font-size:12px;color:var(--mu);padding-bottom:8px;border-bottom:1px solid var(--line)}
 .chip{padding:2px 10px;border-radius:99px;border:1px solid var(--line);font-size:12px;min-height:32px;margin-left:4px}
 .chip.p{border-color:var(--sun)}.chip.d{background:var(--ok);color:var(--onac);border-color:var(--ok)}
+.dw{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:6px 0}
+.dw button{height:44px;border-radius:12px;background:var(--in);border:1px solid var(--line);font-weight:600}
+.dw button.on{background:var(--ac);color:var(--onac);border-color:var(--ac)}
+.dp{display:flex;gap:6px;margin-bottom:6px}.dp button{flex:1;min-height:36px;border-radius:99px;background:var(--in);border:1px solid var(--line);font-size:13px}
 .tg{display:inline-flex;background:var(--in);border-radius:99px;padding:3px}
 .tg button{padding:6px 14px;border-radius:99px;font-size:13px;color:var(--mu);min-height:32px}.tg .on{background:var(--card);color:var(--tx);font-weight:600}
 .bd{display:inline-block;padding:6px 12px;border-radius:99px;background:var(--in);border:1px solid var(--line);margin:0 6px 6px 0;font-size:13px;opacity:.5}
@@ -119,6 +123,9 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <dialog id="dlg"><h2 id="dt" style="margin-top:0">Nouvelle habitude</h2><button class="btn g" id="dsg" data-a="sug">💡 Voir des idées d'habitudes</button>
 <label>Nom<input id="fn" maxlength="40"></label>
 <div class="mu">Icône</div><input id="fi" type="hidden" value="🎯"><div class="em" id="em"></div>
+<div class="mu">Jours de l'objectif</div><div class="dw" id="dw"></div>
+<div class="dp"><button type="button" data-a="dp" data-v="all">Tous</button><button type="button" data-a="dp" data-v="wk">Lun–Ven</button><button type="button" data-a="dp" data-v="we">Week-end</button></div>
+<div class="mu" style="margin-bottom:10px">Aucun jour sélectionné = tous les jours.</div>
 <label>Semaine<select id="fw"><option value="both">Les deux semaines</option><option value="with">Avec mon fils</option><option value="without">Sans mon fils</option></select></label>
 <label>Moment de la journée<select id="fs"><option value="m">Matin</option><option value="d" selected>Journée</option><option value="s">Soir</option></select></label>
 <label>Type<select id="ft"><option value="check">Case à cocher (oui/non)</option><option value="count">Compteur quotidien</option><option value="week">Objectif hebdomadaire (jours/semaine)</option></select></label>
@@ -159,7 +166,7 @@ const defs=()=>({v:1,lastBackup:0,logs:{},days:{},habits:[
 {id:'h12',name:'Temps de récupération 20 min',icon:'🛁',type:'check',target:1,unit:'',time:'',slot:'d',w:'without'}]});
 const PH=["Je n'ai pas à tout régler aujourd'hui. Je fais le prochain pas.","Ce qui s'est terminé m'a appris ce que je veux garder.","Je peux ressentir de la tristesse et avancer quand même.","Un petit progrès aujourd'hui vaut mieux qu'un grand plan demain.","Je prends soin de moi pour prendre soin de mon fils.","Je n'ai pas besoin d'être parfait, seulement présent.","Chaque semaine est une nouvelle occasion de bien faire.","Je choisis aujourd'hui ce qui me fait du bien.","Mes émotions passent, mes choix restent : je choisis avec calme.","Je mérite du repos autant que du courage.","Je suis en train de me reconstruire, et c'est déjà un progrès.","Aujourd'hui, je fais une chose pour mon futur moi."];
 function norm(o){if(!o||typeof o!=='object')return null;
-  o.habits=Array.isArray(o.habits)?o.habits.filter(h=>h&&typeof h==='object'&&h.id&&h.name).map(h=>({...h,name:String(h.name),icon:String(h.icon||'⭐'),type:['check','count','week'].includes(h.type)?h.type:'check',target:Math.max(1,+h.target||1)})):[];
+  o.habits=Array.isArray(o.habits)?o.habits.filter(h=>h&&typeof h==='object'&&h.id&&h.name).map(h=>({...h,name:String(h.name),icon:String(h.icon||'⭐'),type:['check','count','week'].includes(h.type)?h.type:'check',target:Math.max(1,+h.target||1),days:Array.isArray(h.days)?h.days.filter(x=>Number.isInteger(x)&&x>=0&&x<=6):undefined})):[];
   ['logs','days','over','wkr'].forEach(k=>{if(!o[k]||typeof o[k]!=='object'||Array.isArray(o[k]))o[k]={}});
   if(!Array.isArray(o.jour))o.jour=[];if(!Array.isArray(o.phr)||!o.phr.length)o.phr=PH.slice();
   if(!o.cap||typeof o.cap!=='object')o.cap={h:3,start:key(new Date()),txt:''};
@@ -198,7 +205,7 @@ const val=(d,h)=>(S.logs[d]||{})[h.id]||0;
 const done=(d,h)=>h.type==='count'?val(d,h)>=h.target:val(d,h)>=1;
 const WN={with:'👦 Semaine avec mon fils',without:'🌿 Semaine sans mon fils'},WS={both:'',with:'avec mon fils',without:'sans mon fils'};
 function wtype(k){const now=new Date();let q=k;if(k===key(now)&&now.getDay()===0&&now.getHours()>=18)q=key(addD(now,1));const mk=key(monday(q));if(S.over[mk])return S.over[mk];const w=Math.round((monday(q)-monday(S.anchor))/6048e5);return (((w%2)+2)%2===0)===(S.anchorType==='with')?'with':'without'}
-const vis=(h,k)=>{const w=h.w||'both';return w==='both'||w===wtype(k)};
+const vis=(h,k)=>{const w=h.w||'both';if(Array.isArray(h.days)&&h.days.length&&!h.days.includes(D(k).getDay()))return false;return w==='both'||w===wtype(k)};
 const H=k=>S.habits.filter(h=>vis(h,k));
 function fix(){S.over=S.over||{};S.days=S.days||{};if(!S.anchor){S.anchor=key(monday(key(new Date())));S.anchorType='with'}}
 const anyDone=d=>H(d).some(h=>done(d,h));
@@ -301,12 +308,19 @@ function relHtml(ta){
   <div class="card"><b>Mon bilan</b><div class="kp"><div><b>${pos}</b>plus</div><div><b>${neg}</b>moins</div><div><b>${dep}</b>dépassés</div></div><div class="bar"><i style="width:${neg?dep/neg*100:0}%"></i></div><div class="mu">${neg?dep+' sur '+neg+' points difficiles dépassés':'Ajoute des points pour suivre ta progression.'}</div>
   ${les.length?`<div class="mu" style="margin-top:10px">Ce que j'en retiens</div>${les.slice(0,6).map(l=>`<div>💡 ${esc(l)}</div>`).join('')}`:''}
   <label class="mu" style="display:block;margin-top:10px">Ma phrase de conclusion${ta('r:concl',R.concl,"Aujourd'hui, je choisis de retenir…",3)}</label></div>`}
+let selDays=[];
+const DL=[['L',1,'lundi'],['M',2,'mardi'],['M',3,'mercredi'],['J',4,'jeudi'],['V',5,'vendredi'],['S',6,'samedi'],['D',0,'dimanche']],DN=['dim','lun','mar','mer','jeu','ven','sam'];
+const dsel=()=>selDays.length&&selDays.length<7?selDays.slice():null;
+const dlab=h=>Array.isArray(h.days)&&h.days.length?' · '+[1,2,3,4,5,6,0].filter(x=>h.days.includes(x)).map(x=>DN[x]).join(' '):'';
+function dwRender(){$('#dw').innerHTML=DL.map(([l,n,f])=>`<button type="button" class="${selDays.includes(n)?'on':''}" data-a="dy" data-v="${n}" aria-label="${f}" aria-pressed="${selDays.includes(n)}">${l}</button>`).join('')}
 function MOI(a,b){
-  if(a==='new'){editId=null;$('#dt').textContent='Nouvelle habitude';$('#da').textContent='Ajouter';$('#dsg').style.display='';return false}
+  if(a==='dy'){const n=+b.dataset.v;selDays=selDays.includes(n)?selDays.filter(x=>x!==n):[...selDays,n];dwRender();return true}
+  if(a==='dp'){selDays=({all:[],wk:[1,2,3,4,5],we:[6,0]})[b.dataset.v];dwRender();return true}
+  if(a==='new'){editId=null;selDays=[];dwRender();$('#dt').textContent='Nouvelle habitude';$('#da').textContent='Ajouter';$('#dsg').style.display='';return false}
   if(a==='edit'){const h=S.habits.find(x=>x.id===b.dataset.id);if(!h)return true;editId=h.id;$('#dt').textContent="Modifier l'habitude";$('#da').textContent='Enregistrer';$('#dsg').style.display='none';
-    $('#fn').value=h.name;$('#fi').value=h.icon;$('#ft').value=h.type;$('#fg').value=h.target;$('#fu').value=h.unit||'';$('#fr').value=h.time||'';$('#fs').value=slotOf(h);$('#fw').value=h.w||'both';emoRender();$('#dlg').showModal();return true}
+    $('#fn').value=h.name;$('#fi').value=h.icon;$('#ft').value=h.type;$('#fg').value=h.target;$('#fu').value=h.unit||'';$('#fr').value=h.time||'';$('#fs').value=slotOf(h);$('#fw').value=h.w||'both';selDays=Array.isArray(h.days)?h.days.slice():[];dwRender();emoRender();$('#dlg').showModal();return true}
   if(a==='add'&&editId){const n=$('#fn').value.trim();if(!n){toast("Donne un nom à l'habitude");return true}const h=S.habits.find(x=>x.id===editId);
-    if(h)Object.assign(h,{name:n,icon:$('#fi').value||'🎯',type:$('#ft').value,target:Math.max(1,+$('#fg').value||1),unit:$('#fu').value.trim(),time:$('#fr').value,slot:$('#fs').value,w:$('#fw').value});editId=null;save();$('#dlg').close();render();return true}
+    if(h)Object.assign(h,{name:n,icon:$('#fi').value||'🎯',type:$('#ft').value,target:Math.max(1,+$('#fg').value||1),unit:$('#fu').value.trim(),time:$('#fr').value,slot:$('#fs').value,w:$('#fw').value,days:dsel()});editId=null;save();$('#dlg').close();render();return true}
   if(a==='jadd'){const t=$('#jt').value.trim();if(t){S.jour.unshift({t:Date.now(),x:t});save();render()}return true}
   if(a==='jdel'){if(confirm('Supprimer cette entrée ?')){S.jour.splice(+b.dataset.i,1);save();render()}return true}
   if(a==='pnext'){S.pi=(S.pi||0)+1;save();render();return true}
@@ -337,7 +351,7 @@ function settings(){
   const np=('Notification' in window)?Notification.permission:'indisponible';
   return `<div class="top"><h1>Réglages</h1></div>
   <h2>Alternance</h2><div class="card mu">Actuellement : <b>${WN[wtype(key(new Date()))]}</b>. La semaine change le dimanche à 18 h. Utilise « Inverser » sur l'écran Aujourd'hui pour une semaine exceptionnelle.</div><button class="btn g" data-a="setw" data-v="with">Cette semaine : avec mon fils</button><button class="btn g" data-a="setw" data-v="without">Cette semaine : sans mon fils</button>
-  <h2>Habitudes</h2><button class="btn g" data-a="sug">💡 Idées d'habitudes</button>${S.habits.map(h=>`<div class="card h"><div class="ic">${esc(h.icon)}</div><div class="nm"><b>${esc(h.name)}</b><span class="mu">${{check:'Oui/non',count:'Compteur',week:'Hebdo'}[h.type]}${h.time?' · '+h.time:''}${WS[h.w||'both']?' · '+WS[h.w||'both']:''}</span></div><button class="st" data-a="edit" data-id="${h.id}" aria-label="Modifier ${esc(h.name)}">✎</button><button class="st" data-a="del" data-id="${h.id}" aria-label="Supprimer ${esc(h.name)}">✕</button></div>`).join('')}
+  <h2>Habitudes</h2><button class="btn g" data-a="sug">💡 Idées d'habitudes</button>${S.habits.map(h=>`<div class="card h"><div class="ic">${esc(h.icon)}</div><div class="nm"><b>${esc(h.name)}</b><span class="mu">${{check:'Oui/non',count:'Compteur',week:'Hebdo'}[h.type]}${h.time?' · '+h.time:''}${WS[h.w||'both']?' · '+WS[h.w||'both']:''}${dlab(h)}</span></div><button class="st" data-a="edit" data-id="${h.id}" aria-label="Modifier ${esc(h.name)}">✎</button><button class="st" data-a="del" data-id="${h.id}" aria-label="Supprimer ${esc(h.name)}">✕</button></div>`).join('')}
   <h2>Rappels</h2><div class="card mu">État des notifications : <b>${{granted:'autorisées',denied:'bloquées',default:'non demandées',indisponible:'indisponibles ici'}[np]||np}</b>. Elles ne s'affichent que si Élan est ouvert ou a été ouvert dans l'heure : une application web ne peut pas se réveiller seule. Si tu l'ouvres en retard, le rappel manqué s'affiche alors.${np==='denied'?'<br><br><b>Pour les débloquer :</b> Paramètres Android, Applications, Chrome (ou Élan si installée), Notifications, puis dans Chrome ⋮, Paramètres, Paramètres des sites, Notifications : autorise ce site.':''}</div><button class="btn g" data-a="notif">Autoriser les notifications</button><button class="btn g" data-a="ntest">Envoyer une notification test</button>
   <h2>Sauvegarde</h2><div class="card mu">Dernier export : ${S.lastBackup?new Date(S.lastBackup).toLocaleDateString('fr-FR'):'jamais'}. Tes données sont uniquement sur cet appareil : exporte-les régulièrement.</div>
   <button class="btn" data-a="json">Exporter (JSON)</button><button class="btn g" data-a="csv">Exporter (CSV pour Excel)</button><button class="btn g" data-a="imp">Importer une sauvegarde</button><input id="file" type="file" accept=".json" hidden>
@@ -383,7 +397,7 @@ document.addEventListener('click',e=>{
   else if(a==='asug'){const g=SG[+b.dataset.i];S.habits.push({id:'h'+Date.now().toString(36),name:g[2],icon:g[1],type:g[3],target:g[4],unit:g[5],slot:g[6],time:g[7],w:g[8]||'both'});save();sugRender();render();toast('Ajouté : '+g[2])}
   else if(a==='emo'){$('#fi').value=b.dataset.v;emoRender()}
   else if(a==='add'){const n=$('#fn').value.trim();if(!n){toast('Donne un nom à l\'habitude');return}
-    S.habits.push({id:'h'+Date.now().toString(36),name:n,icon:$('#fi').value||'🎯',slot:$('#fs').value,w:$('#fw').value,type:$('#ft').value,target:Math.max(1,+$('#fg').value||1),unit:$('#fu').value.trim(),time:$('#fr').value});save();$('#dlg').close();render()}
+    S.habits.push({id:'h'+Date.now().toString(36),name:n,icon:$('#fi').value||'🎯',slot:$('#fs').value,w:$('#fw').value,days:dsel(),type:$('#ft').value,target:Math.max(1,+$('#fg').value||1),unit:$('#fu').value.trim(),time:$('#fr').value});save();$('#dlg').close();render()}
   else if(a==='del'){if(confirm('Supprimer « '+h.name+' » ? L\'historique de cette habitude sera perdu.')){S.habits=S.habits.filter(x=>x!==h);Object.values(S.logs).forEach(l=>delete l[h.id]);save();render()}}
   else if(a==='json')expJSON();
   else if(a==='csv')expCSV();
@@ -407,7 +421,7 @@ function tick(){const n=new Date(),t=key(n),mins=n.getHours()*60+n.getMinutes();
   if(fire){Object.keys(fired).forEach(x=>{if(!x.startsWith(t))delete fired[x]});try{localStorage.setItem('elan.fired',JSON.stringify(fired))}catch(e){}navigator.vibrate&&navigator.vibrate(200);if(tab==='today'&&sel===t)render()}}
 setInterval(tick,20000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();if(key(new Date())!==sel&&!S.logs[sel])sel=key(new Date());render()}});
-if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('sw.js').then(()=>caches.open('elan-v3').then(c=>c.add(location.href))).catch(()=>{});
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('sw.js').then(()=>caches.open('elan-v4').then(c=>c.add(location.href))).catch(()=>{});
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 function setTheme(t,sv){
   document.documentElement.dataset.theme=t;
